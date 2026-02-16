@@ -1,0 +1,376 @@
+{
+  "metadata": {
+    "version": "3.0",
+    "name": "Agent Identity Architecture",
+    "description": "A practical blueprint for agentic AI identity management",
+    "node_count": 20,
+    "edge_count": 37,
+    "layers": ["core", "function", "pattern"]
+  },
+  "nodes": [
+    {
+      "id": "agent_identity",
+      "label": "Agent Identity",
+      "layer": "core",
+      "description": "Foundational persistent identity for an AI agent",
+      "implements_with": "UUID + public key + OIDC client registration"
+    },
+    {
+      "id": "workload_identity",
+      "label": "Workload Identity",
+      "layer": "core",
+      "description": "SPIFFE-based runtime identity for the agent's compute environment",
+      "implements_with": "SPIFFE ID (spiffe://domain/agent/name)"
+    },
+    {
+      "id": "root_of_trust",
+      "label": "Root of Trust",
+      "layer": "core",
+      "description": "Cryptographic trust anchor for all identity claims",
+      "implements_with": "PKI root CA or cloud KMS root key"
+    },
+    {
+      "id": "identity_lifecycle",
+      "label": "Identity Lifecycle",
+      "layer": "core",
+      "description": "State machine managing identity from creation to dissolution",
+      "implements_with": "State machine enum: CREATED, ACTIVE, SUSPENDED, REVOKED, DISSOLVED"
+    },
+    {
+      "id": "authentication",
+      "label": "Authentication",
+      "layer": "function",
+      "description": "Verify identity claims to establish trust",
+      "implements_with": "OIDC Authorization Code + PKCE or client_credentials"
+    },
+    {
+      "id": "authorization",
+      "label": "Authorization",
+      "layer": "function",
+      "description": "Decide what an authenticated identity can do",
+      "implements_with": "OPA/Cedar policy engine"
+    },
+    {
+      "id": "policy",
+      "label": "Policy",
+      "layer": "function",
+      "description": "Declarative rules governing access decisions",
+      "implements_with": "Rego/Cedar policy files"
+    },
+    {
+      "id": "delegation",
+      "label": "Delegation",
+      "layer": "function",
+      "description": "Transfer authority from one identity to another",
+      "implements_with": "OAuth 2.0 token exchange (RFC 8693)"
+    },
+    {
+      "id": "scope_boundary",
+      "label": "Scope Boundary",
+      "layer": "function",
+      "description": "Define and enforce permission limits per agent",
+      "implements_with": "OAuth scopes + resource indicators"
+    },
+    {
+      "id": "credential_store",
+      "label": "Credential Store",
+      "layer": "function",
+      "description": "Secure storage for keys, tokens, and secrets",
+      "implements_with": "HashiCorp Vault or AWS KMS"
+    },
+    {
+      "id": "token_lifecycle",
+      "label": "Token Lifecycle",
+      "layer": "function",
+      "description": "Issue, validate, refresh, and revoke tokens",
+      "implements_with": "JWT with short TTL (5-15min), refresh tokens"
+    },
+    {
+      "id": "audit",
+      "label": "Audit",
+      "layer": "function",
+      "description": "Record all agent actions for accountability",
+      "implements_with": "Structured event log (OpenTelemetry / ELK)"
+    },
+    {
+      "id": "federation",
+      "label": "Federation",
+      "layer": "function",
+      "description": "Cross-organization identity bridging",
+      "implements_with": "SAML/OIDC federation + SCIM provisioning"
+    },
+    {
+      "id": "human_approval_gate",
+      "label": "Human Approval Gate",
+      "layer": "function",
+      "description": "Human-in-the-loop control for high-risk actions",
+      "implements_with": "Webhook approval flow with timeout"
+    },
+    {
+      "id": "discovery",
+      "label": "Discovery",
+      "layer": "function",
+      "description": "How agents find and verify each other",
+      "implements_with": "Agent registry service / DNS-SD"
+    },
+    {
+      "id": "attestation",
+      "label": "Attestation",
+      "layer": "pattern",
+      "description": "Cryptographic proof of agent and model provenance",
+      "implements_with": "Verifiable Credentials (W3C VC) or TPM attestation"
+    },
+    {
+      "id": "ephemeral_identity",
+      "label": "Ephemeral Identity",
+      "layer": "pattern",
+      "description": "Short-lived, auto-expiring credentials for transient tasks",
+      "implements_with": "Short-lived JWT (1-5min TTL), auto-expire"
+    },
+    {
+      "id": "delegated_identity",
+      "label": "Delegated Identity",
+      "layer": "pattern",
+      "description": "On-behalf-of flows where agents act for humans or other agents",
+      "implements_with": "OAuth on-behalf-of (OBO) flow"
+    },
+    {
+      "id": "continuous_verification",
+      "label": "Continuous Verification",
+      "layer": "pattern",
+      "description": "Ongoing re-verification of identity and context (zero-trust applied)",
+      "implements_with": "Re-verify token + context every N seconds"
+    },
+    {
+      "id": "scope_attenuation",
+      "label": "Scope Attenuation",
+      "layer": "pattern",
+      "description": "Delegated scope strictly narrower than delegator's permissions",
+      "implements_with": "Macaroon caveats or OAuth scope downscoping"
+    }
+  ],
+  "edges": [
+    {
+      "source": "root_of_trust",
+      "target": "agent_identity",
+      "type": "anchors",
+      "description": "Root of trust anchors agent identity via PKI chain"
+    },
+    {
+      "source": "root_of_trust",
+      "target": "workload_identity",
+      "type": "anchors",
+      "description": "Root of trust anchors workload identity via SPIFFE trust bundle"
+    },
+    {
+      "source": "agent_identity",
+      "target": "identity_lifecycle",
+      "type": "has_state",
+      "description": "Agent identity has state managed by identity lifecycle"
+    },
+    {
+      "source": "workload_identity",
+      "target": "agent_identity",
+      "type": "binds_to",
+      "description": "Workload identity binds to agent identity at runtime"
+    },
+    {
+      "source": "agent_identity",
+      "target": "authentication",
+      "type": "verified_by",
+      "description": "Agent identity is verified by authentication mechanisms"
+    },
+    {
+      "source": "agent_identity",
+      "target": "authorization",
+      "type": "governed_by",
+      "description": "Agent identity permissions are governed by authorization"
+    },
+    {
+      "source": "agent_identity",
+      "target": "audit",
+      "type": "monitored_by",
+      "description": "Agent identity actions are monitored by audit system"
+    },
+    {
+      "source": "agent_identity",
+      "target": "discovery",
+      "type": "registered_in",
+      "description": "Agent identity is registered in discovery service"
+    },
+    {
+      "source": "workload_identity",
+      "target": "credential_store",
+      "type": "stores_in",
+      "description": "Workload identity credentials are stored in credential store"
+    },
+    {
+      "source": "identity_lifecycle",
+      "target": "token_lifecycle",
+      "type": "drives",
+      "description": "Identity lifecycle state drives token lifecycle operations"
+    },
+    {
+      "source": "authentication",
+      "target": "authorization",
+      "type": "enables",
+      "description": "Authentication enables authorization by verifying identity first"
+    },
+    {
+      "source": "policy",
+      "target": "authorization",
+      "type": "governs",
+      "description": "Policy governs authorization decisions"
+    },
+    {
+      "source": "policy",
+      "target": "delegation",
+      "type": "governs",
+      "description": "Policy governs delegation rules and constraints"
+    },
+    {
+      "source": "delegation",
+      "target": "scope_boundary",
+      "type": "constrained_by",
+      "description": "Delegation is constrained by scope boundaries"
+    },
+    {
+      "source": "credential_store",
+      "target": "token_lifecycle",
+      "type": "manages",
+      "description": "Credential store manages token lifecycle artifacts"
+    },
+    {
+      "source": "federation",
+      "target": "discovery",
+      "type": "extends",
+      "description": "Federation extends discovery to cross-organization scenarios"
+    },
+    {
+      "source": "human_approval_gate",
+      "target": "authorization",
+      "type": "gates",
+      "description": "Human approval gate gates high-risk authorization decisions"
+    },
+    {
+      "source": "audit",
+      "target": "human_approval_gate",
+      "type": "records",
+      "description": "Audit records all human approval gate interactions"
+    },
+    {
+      "source": "scope_boundary",
+      "target": "token_lifecycle",
+      "type": "encoded_in",
+      "description": "Scope boundaries are encoded in token lifecycle claims"
+    },
+    {
+      "source": "authentication",
+      "target": "continuous_verification",
+      "type": "enables",
+      "description": "Authentication enables continuous verification of identity"
+    },
+    {
+      "source": "delegation",
+      "target": "delegated_identity",
+      "type": "creates",
+      "description": "Delegation creates delegated identity tokens"
+    },
+    {
+      "source": "delegation",
+      "target": "scope_attenuation",
+      "type": "requires",
+      "description": "Delegation requires scope attenuation to limit delegated permissions"
+    },
+    {
+      "source": "token_lifecycle",
+      "target": "ephemeral_identity",
+      "type": "issues",
+      "description": "Token lifecycle issues ephemeral identity tokens"
+    },
+    {
+      "source": "credential_store",
+      "target": "attestation",
+      "type": "proves",
+      "description": "Credential store proves attestation via stored cryptographic material"
+    },
+    {
+      "source": "authorization",
+      "target": "scope_attenuation",
+      "type": "enforces",
+      "description": "Authorization enforces scope attenuation during delegation"
+    },
+    {
+      "source": "delegated_identity",
+      "target": "scope_attenuation",
+      "type": "constrained_by",
+      "description": "Delegated identity is constrained by scope attenuation rules"
+    },
+    {
+      "source": "ephemeral_identity",
+      "target": "continuous_verification",
+      "type": "requires",
+      "description": "Ephemeral identity requires continuous verification due to short lifespan"
+    },
+    {
+      "source": "attestation",
+      "target": "continuous_verification",
+      "type": "feeds",
+      "description": "Attestation feeds continuous verification with provenance data"
+    },
+    {
+      "source": "delegated_identity",
+      "target": "ephemeral_identity",
+      "type": "often_uses",
+      "description": "Delegated identity often uses ephemeral identity for short-lived tasks"
+    },
+    {
+      "source": "continuous_verification",
+      "target": "authentication",
+      "type": "re-triggers",
+      "description": "Continuous verification re-triggers authentication at intervals"
+    },
+    {
+      "source": "scope_attenuation",
+      "target": "scope_boundary",
+      "type": "narrows",
+      "description": "Scope attenuation narrows the scope boundary for delegated agents"
+    },
+    {
+      "source": "attestation",
+      "target": "agent_identity",
+      "type": "validates",
+      "description": "Attestation validates agent identity and model provenance"
+    },
+    {
+      "source": "human_approval_gate",
+      "target": "delegation",
+      "type": "gates",
+      "description": "Human approval gate gates high-risk delegation operations"
+    },
+    {
+      "source": "discovery",
+      "target": "authentication",
+      "type": "enables",
+      "description": "Discovery enables authentication by locating agent endpoints"
+    },
+    {
+      "source": "federation",
+      "target": "authentication",
+      "type": "extends",
+      "description": "Federation extends authentication across organizational boundaries"
+    },
+    {
+      "source": "policy",
+      "target": "scope_boundary",
+      "type": "governs",
+      "description": "Policy governs scope boundary definitions"
+    },
+    {
+      "source": "audit",
+      "target": "continuous_verification",
+      "type": "records",
+      "description": "Audit records all continuous verification events"
+    }
+  ]
+}

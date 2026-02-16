@@ -1,0 +1,14 @@
+# V1 (RLM-generated, superseded)
+output/ontology.html
+output/ontology_graph.json
+output/rlm_response_text.txt
+output/rlm_response.json
+run_rlm.py
+TASK.md
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store

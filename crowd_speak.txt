@@ -1,0 +1,51 @@
+One of the most underrated parts of agentic systems is identity.
+
+If an agent doesn’t have a real identity, you can’t reason about what it’s allowed to do, what it touches, or who’s accountable when something breaks.
+
+Identity is how you tie actions to permissions. It’s how you control scope and audit behavior later.
+
+This is why “agents” that live inside generic workflows fall apart at scale. There’s no durable identity, just execution.
+
+If an agent can act, it needs to be identifiable.
+
+Otherwise, you’re building anonymous automation and hoping nothing goes wrong.
+
+==============
+
+
+As AI agents increasingly move toward autonomous execution in enterprise environments, establishing a strong identity model becomes essential. Without a dedicated identity, agents often rely on shared credentials, which can lead to unclear accountability, over-privileged access, weak audit trails, and elevated security and compliance risks.
+
+Whatever is the solution can potentially enable:
+•Agent-specific authentication and authorization with tool-level scoped access tokens
+• Least-privilege access enforced through Zero Trust security principles and Just-in-Time (JIT) authorization
+• Independent auditing, governance, and secure autonomous operation
+
+Is it possible to disentangle from the human identity layers (okta, servicenow, iam) or atleast be as less dependent. 
+
+===============
+
+Came across folks across agentic infra to dig into what's next: agents that autonomously provision resources, transact, and pay.
+
+Lots of discussion on the need for an agentic trust layer (policy/identity/risk) and web being re-indexed for agents where headless browsers will be the norm. 
+
+================
+
+The blind spot: Most enterprises are treating AI agents like users with API keys. They're not.
+
+What's actually happening:
+
+Agents authenticate across multiple IDPs (Okta, Entra, Ping) with no unified view
+Token leaks become autonomous attack vectors—agents don't sleep, don't log off
+Compliance teams can't answer "which agent accessed what, when, and under whose authority?"
+Security orgs discover agent sprawl only during post-incident forensics
+
+Strata.io built the identity orchestration layer enterprise security teams wished they had five years ago—and desperately need now.
+
+Maverics sits above your existing IDPs as a neutral policy fabric:
+
+Agent-native identity: Authenticate, authorize, and continuously monitor AI actors as first-class identities
+Just-in-time access: Grant agent permissions dynamically based on real-time risk + context
+Zero app rewrites: Works with your legacy stack, multi-cloud chaos, and hybrid environment
+Audit-ready from day one: Complete provenance for every agent action
+==============
+

@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Execution Trace: Identity Control Plane</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #ffffff;
+            padding: 20px;
+            min-width: 1200px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: #1a1a1a;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 16px;
+            color: #666;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            margin: 0 5px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .controls button:hover {
+            background: #f5f5f5;
+            border-color: #999;
+        }
+
+        .controls button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .controls button.primary {
+            background: #2563eb;
+            color: white;
+            border-color: #2563eb;
+        }
+
+        .controls button.primary:hover {
+            background: #1d4ed8;
+        }
+
+        #visualization {
+            position: relative;
+        }
+
+        .lane-label {
+            font-size: 14px;
+            font-weight: 600;
+            fill: #333;
+        }
+
+        .step-label {
+            font-size: 12px;
+            font-weight: 600;
+            fill: #333;
+            text-anchor: middle;
+        }
+
+        .step-description {
+            font-size: 11px;
+            fill: #666;
+            text-anchor: middle;
+        }
+
+        .agent-box {
+            stroke: #333;
+            stroke-width: 2;
+            rx: 8;
+            transition: all 0.3s;
+        }
+
+        .agent-label {
+            font-size: 12px;
+            font-weight: 600;
+            fill: #1a1a1a;
+            text-anchor: middle;
+        }
+
+        .identity-node {
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .identity-node circle {
+            stroke: #333;
+            stroke-width: 1.5;
+        }
+
+        .identity-node text {
+            font-size: 10px;
+            text-anchor: middle;
+            fill: #1a1a1a;
+            pointer-events: none;
+        }
+
+        .identity-node:hover circle {
+            stroke-width: 2.5;
+            filter: brightness(0.95);
+        }
+
+        .flow-arrow {
+            stroke: #666;
+            stroke-width: 2;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+
+        .delegation-arrow {
+            stroke: #2563eb;
+            stroke-width: 2;
+            fill: none;
+            stroke-dasharray: 5,5;
+            marker-end: url(#arrowhead-blue);
+        }
+
+        .result-arrow {
+            stroke: #16a34a;
+            stroke-width: 2;
+            fill: none;
+            marker-end: url(#arrowhead-green);
+        }
+
+        .connector-line {
+            stroke: #999;
+            stroke-width: 1;
+            stroke-dasharray: 3,3;
+            opacity: 0.5;
+        }
+
+        .step-column {
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+
+        .step-column.dimmed {
+            opacity: 0.3;
+        }
+
+        .step-column.active rect {
+            stroke: #2563eb;
+            stroke-width: 2;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            max-width: 300px;
+            z-index: 1000;
+        }
+
+        .details-panel {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            min-height: 200px;
+        }
+
+        .details-panel h3 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #1a1a1a;
+        }
+
+        .details-panel .section {
+            margin-bottom: 15px;
+        }
+
+        .details-panel .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 5px;
+        }
+
+        .details-panel .section-content {
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.6;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+
+        .badge-core {
+            background: #fbbf24;
+            color: #78350f;
+        }
+
+        .badge-function {
+            background: #60a5fa;
+            color: #1e3a8a;
+        }
+
+        .badge-pattern {
+            background: #34d399;
+            color: #065f46;
+        }
+
+        .legend {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .legend-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #1a1a1a;
+        }
+
+        .legend-items {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Agent Execution Trace: Identity Control Plane</h1>
+            <p>How identity secures a 3-agent data analysis task</p>
+        </div>
+
+        <div class="controls">
+            <button id="prevBtn">← Previous</button>
+            <button id="playBtn" class="primary">▶ Play</button>
+            <button id="pauseBtn" style="display: none;" class="primary">⏸ Pause</button>
+            <button id="nextBtn">Next →</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+
+        <div id="visualization"></div>
+
+        <div class="details-panel" id="detailsPanel">
+            <h3>Select a step to see details</h3>
+            <p style="color: #6b7280;">Click on any step in the timeline above to view execution and identity operations.</p>
+        </div>
+
+        <div class="legend">
+            <div class="legend-title">Identity Ontology Layers</div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #fbbf24;"></div>
+                    <span>Core Concepts (Identity Primitives)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #60a5fa;"></div>
+                    <span>Function Concepts (Security Functions)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #34d399;"></div>
+                    <span>Pattern Concepts (Composed Patterns)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Data structure
+        const steps = [
+            {
+                id: 1,
+                title: "User Request",
+                executionDesc: "User submits task request",
+                agents: [
+                    { name: "User", type: "human", color: "#9ca3af", x: 0 }
+                ],
+                identityOps: [
+                    {
+                        name: "Human Approval\nGate",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Human-in-the-loop control for high-risk actions. Ensures human authorization before delegating identity to the Orchestrator.",
+                        y: 0
+                    },
+                    {
+                        name: "Delegated\nIdentity",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "On-behalf-of flow. Orchestrator receives identity to act on behalf of the user.",
+                        y: 1
+                    }
+                ],
+                delegationChain: ["User"],
+                scope: { "User": "Full control" }
+            },
+            {
+                id: 2,
+                title: "Orchestrator Auth",
+                executionDesc: "Orchestrator initializes",
+                agents: [
+                    { name: "Orchestrator", type: "agent", color: "#3b82f6", x: 1 }
+                ],
+                identityOps: [
+                    {
+                        name: "Authentication\n(OIDC)",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Verify identity claims using OpenID Connect. Orchestrator proves its identity.",
+                        y: 0
+                    },
+                    {
+                        name: "Token Lifecycle\n(JWT, 15min)",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Issues JWT token with 15-minute TTL. Token contains claims about the Orchestrator's identity and scope.",
+                        y: 1
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report"
+                }
+            },
+            {
+                id: 3,
+                title: "Delegate to Data Agent",
+                executionDesc: "Orchestrator spawns Data Agent",
+                agents: [
+                    { name: "Orchestrator", type: "agent", color: "#3b82f6", x: 1 },
+                    { name: "Data Agent", type: "agent", color: "#14b8a6", x: 2 }
+                ],
+                identityOps: [
+                    {
+                        name: "Delegation",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Transfer authority from Orchestrator to Data Agent. Creates a new delegation link in the chain.",
+                        y: 0
+                    },
+                    {
+                        name: "Scope\nAttenuation",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Delegated scope must be strictly narrower than delegator's. Data Agent gets read-only access to dataset X only.",
+                        y: 1
+                    },
+                    {
+                        name: "Delegated\nIdentity",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Data Agent receives delegated identity to act on behalf of Orchestrator (and transitively, the User).",
+                        y: 2
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only"
+                }
+            },
+            {
+                id: 4,
+                title: "Get Credentials",
+                executionDesc: "Data Agent prepares DB access",
+                agents: [
+                    { name: "Data Agent", type: "agent", color: "#14b8a6", x: 2 }
+                ],
+                identityOps: [
+                    {
+                        name: "Ephemeral\nIdentity\n(5min TTL)",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Short-lived, auto-expiring credentials. Data Agent gets a 5-minute identity for this specific task.",
+                        y: 0
+                    },
+                    {
+                        name: "Credential\nStore",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Secure storage for keys, tokens, secrets (Vault/KMS). Provides DB access token to Data Agent.",
+                        y: 1
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only (ephemeral, 5min)"
+                }
+            },
+            {
+                id: 5,
+                title: "Access Database",
+                executionDesc: "Data Agent queries database",
+                agents: [
+                    { name: "Data Agent", type: "agent", color: "#14b8a6", x: 2 }
+                ],
+                identityOps: [
+                    {
+                        name: "Continuous\nVerification",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Ongoing re-verification (zero-trust). Checks scope and token validity before allowing DB access.",
+                        y: 0
+                    },
+                    {
+                        name: "Authorization",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Decide permissions using policy engine (OPA/Cedar). Confirms Data Agent is allowed to read dataset X.",
+                        y: 1
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only (verified)"
+                }
+            },
+            {
+                id: 6,
+                title: "Delegate to Compute",
+                executionDesc: "Data Agent spawns Compute Agent",
+                agents: [
+                    { name: "Data Agent", type: "agent", color: "#14b8a6", x: 2 },
+                    { name: "Compute Agent", type: "agent", color: "#a855f7", x: 3 }
+                ],
+                identityOps: [
+                    {
+                        name: "Delegation",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Further delegation in the chain. Data Agent delegates to Compute Agent.",
+                        y: 0
+                    },
+                    {
+                        name: "Scope\nAttenuation",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Further narrowing. Compute Agent gets compute-only permission, no data read capability.",
+                        y: 1
+                    },
+                    {
+                        name: "Ephemeral\nIdentity\n(2min TTL)",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Even shorter-lived credentials (2 minutes) for the compute task.",
+                        y: 2
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent", "Compute Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only",
+                    "Compute Agent": "Compute only, no data read (ephemeral, 2min)"
+                }
+            },
+            {
+                id: 7,
+                title: "Compute Runs",
+                executionDesc: "Compute Agent executes analysis",
+                agents: [
+                    { name: "Compute Agent", type: "agent", color: "#a855f7", x: 3 }
+                ],
+                identityOps: [
+                    {
+                        name: "Continuous\nVerification",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Re-verify Compute Agent's identity and scope before allowing computation.",
+                        y: 0
+                    },
+                    {
+                        name: "Audit",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Record all actions for accountability. Logs compute operation with full context.",
+                        y: 1
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent", "Compute Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only",
+                    "Compute Agent": "Compute only (verified)"
+                }
+            },
+            {
+                id: 8,
+                title: "Results Flow Back",
+                executionDesc: "Results return through chain",
+                agents: [
+                    { name: "Compute Agent", type: "agent", color: "#a855f7", x: 3 },
+                    { name: "Data Agent", type: "agent", color: "#14b8a6", x: 2 },
+                    { name: "Orchestrator", type: "agent", color: "#3b82f6", x: 1 },
+                    { name: "User", type: "human", color: "#9ca3af", x: 0 }
+                ],
+                identityOps: [
+                    {
+                        name: "Audit",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Records complete delegation chain with full provenance. Every step is auditable.",
+                        y: 0
+                    }
+                ],
+                delegationChain: ["User", "Orchestrator", "Data Agent", "Compute Agent"],
+                scope: {
+                    "User": "Full control",
+                    "Orchestrator": "Analyze dataset, generate report",
+                    "Data Agent": "Read dataset X only",
+                    "Compute Agent": "Compute only"
+                }
+            },
+            {
+                id: 9,
+                title: "Cleanup",
+                executionDesc: "Task complete, agents terminate",
+                agents: [],
+                identityOps: [
+                    {
+                        name: "Ephemeral\nIdentities\nDissolve",
+                        layer: "pattern",
+                        color: "#34d399",
+                        tooltip: "Short-lived identities automatically expire and are removed.",
+                        y: 0
+                    },
+                    {
+                        name: "Identity\nLifecycle\n(ACTIVE→DISSOLVED)",
+                        layer: "core",
+                        color: "#fbbf24",
+                        tooltip: "State machine transition. Agent identities move from ACTIVE to DISSOLVED state.",
+                        y: 1
+                    },
+                    {
+                        name: "Audit\n(Final Record)",
+                        layer: "function",
+                        color: "#60a5fa",
+                        tooltip: "Final audit record captures task completion and identity cleanup.",
+                        y: 2
+                    }
+                ],
+                delegationChain: [],
+                scope: {}
+            }
+        ];
+
+        // Visualization setup
+        const width = 1400;
+        const height = 700;
+        const margin = { top: 60, right: 40, bottom: 40, left: 120 };
+
+        const svg = d3.select("#visualization")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+
+        // Define arrow markers
+        svg.append("defs").append("marker")
+            .attr("id", "arrowhead")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 8)
+            .attr("refY", 5)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M 0 0 L 10 5 L 0 10 z")
+            .attr("fill", "#666");
+
+        svg.append("defs").append("marker")
+            .attr("id", "arrowhead-blue")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 8)
+            .attr("refY", 5)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M 0 0 L 10 5 L 0 10 z")
+            .attr("fill", "#2563eb");
+
+        svg.append("defs").append("marker")
+            .attr("id", "arrowhead-green")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 8)
+            .attr("refY", 5)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M 0 0 L 10 5 L 0 10 z")
+            .attr("fill", "#16a34a");
+
+        // Layout constants
+        const laneHeight = 250;
+        const execLaneY = margin.top;
+        const identityLaneY = execLaneY + laneHeight + 50;
+        const stepWidth = (width - margin.left - margin.right) / steps.length;
+
+        // Draw lanes
+        svg.append("rect")
+            .attr("x", margin.left)
+            .attr("y", execLaneY)
+            .attr("width", width - margin.left - margin.right)
+            .attr("height", laneHeight)
+            .attr("fill", "#E8F4FD")
+            .attr("stroke", "#94a3b8")
+            .attr("stroke-width", 1);
+
+        svg.append("rect")
+            .attr("x", margin.left)
+            .attr("y", identityLaneY)
+            .attr("width", width - margin.left - margin.right)
+            .attr("height", laneHeight)
+            .attr("fill", "#FFF8E7")
+            .attr("stroke", "#94a3b8")
+            .attr("stroke-width", 1);
+
+        // Lane labels
+        svg.append("text")
+            .attr("class", "lane-label")
+            .attr("x", margin.left - 10)
+            .attr("y", execLaneY + 20)
+            .attr("text-anchor", "end")
+            .text("Execution Plane");
+
+        svg.append("text")
+            .attr("class", "lane-label")
+            .attr("x", margin.left - 10)
+            .attr("y", identityLaneY + 20)
+            .attr("text-anchor", "end")
+            .text("Identity Plane");
+
+        // State management
+        let currentStep = -1;
+        let isPlaying = false;
+        let playInterval = null;
+
+        // Render steps
+        const stepGroups = svg.selectAll(".step-column")
+            .data(steps)
+            .enter()
+            .append("g")
+            .attr("class", "step-column")
+            .attr("transform", (d, i) => `translate(${margin.left + i * stepWidth}, 0)`);
+
+        // Step background (for click target)
+        stepGroups.append("rect")
+            .attr("x", 0)
+            .attr("y", margin.top - 50)
+            .attr("width", stepWidth)
+            .attr("height", height - margin.top - margin.bottom + 50)
+            .attr("fill", "transparent")
+            .on("click", (event, d) => {
+                selectStep(d.id - 1);
+            });
+
+        // Step labels
+        stepGroups.append("text")
+            .attr("class", "step-label")
+            .attr("x", stepWidth / 2)
+            .attr("y", margin.top - 30)
+            .text(d => `Step ${d.id}`);
+
+        stepGroups.append("text")
+            .attr("class", "step-description")
+            .attr("x", stepWidth / 2)
+            .attr("y", margin.top - 15)
+            .text(d => d.title);
+
+        // Execution plane - agents
+        stepGroups.each(function(stepData, stepIndex) {
+            const g = d3.select(this);
+
+            stepData.agents.forEach((agent, i) => {
+                const agentY = execLaneY + 80 + i * 60;
+                const agentX = stepWidth / 2;
+
+                // Agent box
+                g.append("rect")
+                    .attr("class", "agent-box")
+                    .attr("x", agentX - 40)
+                    .attr("y", agentY - 20)
+                    .attr("width", 80)
+                    .attr("height", 40)
+                    .attr("fill", agent.color);
+
+                // Agent label
+                g.append("text")
+                    .attr("class", "agent-label")
+                    .attr("x", agentX)
+                    .attr("y", agentY + 5)
+                    .text(agent.name);
+            });
+        });
+
+        // Identity plane - operations
+        stepGroups.each(function(stepData, stepIndex) {
+            const g = d3.select(this);
+
+            stepData.identityOps.forEach((op, i) => {
+                const opY = identityLaneY + 60 + i * 70;
+                const opX = stepWidth / 2;
+
+                const node = g.append("g")
+                    .attr("class", "identity-node")
+                    .on("mouseover", function(event) {
+                        showTooltip(event, op.tooltip);
+                    })
+                    .on("mouseout", hideTooltip);
+
+                node.append("circle")
+                    .attr("cx", opX)
+                    .attr("cy", opY)
+                    .attr("r", 30)
+                    .attr("fill", op.color);
+
+                // Multi-line text for identity operations
+                const lines = op.name.split('\n');
+                lines.forEach((line, lineIndex) => {
+                    node.append("text")
+                        .attr("x", opX)
+                        .attr("y", opY - (lines.length - 1) * 5 + lineIndex * 10)
+                        .text(line);
+                });
+
+                // Connector line to execution plane
+                g.append("line")
+                    .attr("class", "connector-line")
+                    .attr("x1", opX)
+                    .attr("y1", opY - 30)
+                    .attr("x2", opX)
+                    .attr("y2", execLaneY + laneHeight);
+            });
+        });
+
+        // Draw arrows for step 3 (delegation)
+        if (steps[2]) {
+            svg.append("path")
+                .attr("class", "delegation-arrow")
+                .attr("d", `M ${margin.left + 1.5 * stepWidth} ${execLaneY + 100}
+                           L ${margin.left + 2.3 * stepWidth} ${execLaneY + 100}`);
+        }
+
+        // Draw arrows for step 6 (delegation)
+        if (steps[5]) {
+            svg.append("path")
+                .attr("class", "delegation-arrow")
+                .attr("d", `M ${margin.left + 2.5 * stepWidth} ${execLaneY + 100}
+                           L ${margin.left + 3.3 * stepWidth} ${execLaneY + 100}`);
+        }
+
+        // Draw arrows for step 8 (results flow back)
+        if (steps[7]) {
+            const y = execLaneY + 160;
+            svg.append("path")
+                .attr("class", "result-arrow")
+                .attr("d", `M ${margin.left + 3.5 * stepWidth} ${y}
+                           L ${margin.left + 2.5 * stepWidth} ${y}
+                           L ${margin.left + 1.5 * stepWidth} ${y}
+                           L ${margin.left + 0.5 * stepWidth} ${y}`);
+        }
+
+        // Tooltip functions
+        function showTooltip(event, text) {
+            const tooltip = d3.select("#tooltip");
+            tooltip
+                .style("opacity", 1)
+                .html(text)
+                .style("left", (event.pageX + 10) + "px")
+                .style("top", (event.pageY - 10) + "px");
+        }
+
+        function hideTooltip() {
+            d3.select("#tooltip").style("opacity", 0);
+        }
+
+        // Step selection
+        function selectStep(stepIndex) {
+            currentStep = stepIndex;
+            updateVisualization();
+            updateDetailsPanel();
+        }
+
+        function updateVisualization() {
+            d3.selectAll(".step-column")
+                .classed("active", (d, i) => i === currentStep)
+                .classed("dimmed", (d, i) => currentStep >= 0 && i !== currentStep);
+        }
+
+        function updateDetailsPanel() {
+            const panel = document.getElementById("detailsPanel");
+
+            if (currentStep < 0) {
+                panel.innerHTML = `
+                    <h3>Select a step to see details</h3>
+                    <p style="color: #6b7280;">Click on any step in the timeline above to view execution and identity operations.</p>
+                `;
+                return;
+            }
+
+            const step = steps[currentStep];
+
+            let scopeHtml = '';
+            for (const [agent, scope] of Object.entries(step.scope)) {
+                scopeHtml += `<div><strong>${agent}:</strong> ${scope}</div>`;
+            }
+
+            let identityOpsHtml = '';
+            step.identityOps.forEach(op => {
+                const layerClass = `badge-${op.layer}`;
+                identityOpsHtml += `<span class="badge ${layerClass}">${op.name.replace(/\n/g, ' ')}</span>`;
+            });
+
+            let agentsHtml = '';
+            step.agents.forEach(agent => {
+                agentsHtml += `<span class="badge" style="background: ${agent.color}; color: white;">${agent.name}</span>`;
+            });
+
+            const delegationChainHtml = step.delegationChain.join(' → ') || 'None (task complete)';
+
+            panel.innerHTML = `
+                <h3>Step ${step.id}: ${step.title}</h3>
+
+                <div class="section">
+                    <div class="section-title">Execution</div>
+                    <div class="section-content">${step.executionDesc}</div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Active Agents</div>
+                    <div class="section-content">${agentsHtml || '<span style="color: #9ca3af;">No active agents</span>'}</div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Identity Operations</div>
+                    <div class="section-content">${identityOpsHtml}</div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Delegation Chain</div>
+                    <div class="section-content">${delegationChainHtml}</div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Current Scope</div>
+                    <div class="section-content">${scopeHtml || '<span style="color: #9ca3af;">No active scopes</span>'}</div>
+                </div>
+            `;
+        }
+
+        // Controls
+        document.getElementById("prevBtn").addEventListener("click", () => {
+            if (currentStep > 0) {
+                selectStep(currentStep - 1);
+            } else if (currentStep < 0) {
+                selectStep(0);
+            }
+        });
+
+        document.getElementById("nextBtn").addEventListener("click", () => {
+            if (currentStep < steps.length - 1) {
+                selectStep(currentStep + 1);
+            } else if (currentStep < 0) {
+                selectStep(0);
+            }
+        });
+
+        document.getElementById("resetBtn").addEventListener("click", () => {
+            stopPlaying();
+            currentStep = -1;
+            updateVisualization();
+            updateDetailsPanel();
+        });
+
+        document.getElementById("playBtn").addEventListener("click", () => {
+            startPlaying();
+        });
+
+        document.getElementById("pauseBtn").addEventListener("click", () => {
+            stopPlaying();
+        });
+
+        function startPlaying() {
+            if (isPlaying) return;
+
+            isPlaying = true;
+            document.getElementById("playBtn").style.display = "none";
+            document.getElementById("pauseBtn").style.display = "inline-block";
+
+            // Start from beginning if at end or not started
+            if (currentStep < 0 || currentStep >= steps.length - 1) {
+                currentStep = -1;
+            }
+
+            playInterval = setInterval(() => {
+                if (currentStep < steps.length - 1) {
+                    selectStep(currentStep + 1);
+                } else {
+                    stopPlaying();
+                }
+            }, 2000);
+        }
+
+        function stopPlaying() {
+            if (!isPlaying) return;
+
+            isPlaying = false;
+            document.getElementById("playBtn").style.display = "inline-block";
+            document.getElementById("pauseBtn").style.display = "none";
+
+            if (playInterval) {
+                clearInterval(playInterval);
+                playInterval = null;
+            }
+        }
+
+        // Initialize
+        updateVisualization();
+        updateDetailsPanel();
+    </script>
+</body>
+</html>

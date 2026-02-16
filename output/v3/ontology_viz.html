@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Identity Architecture v3</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: #ffffff;
+            color: #333;
+            overflow: hidden;
+        }
+
+        #header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-bottom: 2px solid #e0e0e0;
+            padding: 20px 30px;
+            z-index: 1000;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1a1a1a;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .layer-toggles {
+            display: flex;
+            gap: 10px;
+        }
+
+        .layer-btn {
+            padding: 8px 16px;
+            border: 2px solid;
+            background: white;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .layer-btn.active {
+            filter: brightness(1.1);
+        }
+
+        .layer-btn.core {
+            border-color: #DAA520;
+            color: #DAA520;
+        }
+
+        .layer-btn.core.active {
+            background: #DAA520;
+            color: white;
+        }
+
+        .layer-btn.function {
+            border-color: #4682B4;
+            color: #4682B4;
+        }
+
+        .layer-btn.function.active {
+            background: #4682B4;
+            color: white;
+        }
+
+        .layer-btn.pattern {
+            border-color: #50C878;
+            color: #50C878;
+        }
+
+        .layer-btn.pattern.active {
+            background: #50C878;
+            color: white;
+        }
+
+        #search {
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 13px;
+            width: 250px;
+        }
+
+        #search:focus {
+            outline: none;
+            border-color: #4682B4;
+        }
+
+        #viz {
+            position: fixed;
+            top: 130px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+        }
+
+        .node {
+            cursor: pointer;
+        }
+
+        .node circle {
+            stroke: white;
+            stroke-width: 2px;
+        }
+
+        .node.highlighted circle {
+            stroke-width: 4px;
+            filter: brightness(1.2);
+        }
+
+        .node.dimmed {
+            opacity: 0.2;
+        }
+
+        .node text {
+            font-size: 14px;
+            font-weight: 600;
+            pointer-events: none;
+            text-anchor: middle;
+        }
+
+        .link {
+            fill: none;
+            stroke: #999;
+            stroke-width: 1.5px;
+            opacity: 0.6;
+        }
+
+        .link.highlighted {
+            stroke-width: 3px;
+            opacity: 1;
+        }
+
+        .link.dimmed {
+            opacity: 0.1;
+        }
+
+        .link.trust { stroke: #DAA520; }
+        .link.enables { stroke: #4682B4; }
+        .link.governs { stroke: #dc143c; }
+        .link.monitors { stroke: #50C878; }
+
+        .arrowhead {
+            fill: #999;
+        }
+
+        .arrowhead.trust { fill: #DAA520; }
+        .arrowhead.enables { fill: #4682B4; }
+        .arrowhead.governs { fill: #dc143c; }
+        .arrowhead.monitors { fill: #50C878; }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            max-width: 350px;
+            line-height: 1.5;
+            z-index: 2000;
+        }
+
+        .tooltip.show {
+            opacity: 1;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <h1>Agent Identity Architecture v3</h1>
+        <div class="subtitle">20 concepts · ~35 relationships · 3 layers</div>
+        <div class="controls">
+            <div class="layer-toggles">
+                <button class="layer-btn core active" data-layer="core">Core</button>
+                <button class="layer-btn function active" data-layer="function">Functions</button>
+                <button class="layer-btn pattern active" data-layer="pattern">Patterns</button>
+            </div>
+            <input type="text" id="search" placeholder="Search nodes...">
+        </div>
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #DAA520;"></div>
+                <span>Core</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #4682B4;"></div>
+                <span>Functions</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #50C878;"></div>
+                <span>Patterns</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="viz"></div>
+    <div class="tooltip"></div>
+
+    <script>
+        // Graph data
+        const nodes = [
+            // Core (4)
+            { id: 'agent_identity', label: 'Agent Identity', layer: 'core', description: 'Foundational persistent identity for an AI agent (UUID + public key + metadata)', build_with: 'SPIFFE ID, DID, PKI cert' },
+            { id: 'workload_identity', label: 'Workload Identity', layer: 'core', description: 'SPIFFE-based runtime identity for the agent\'s compute environment', build_with: 'SPIRE, Istio' },
+            { id: 'root_of_trust', label: 'Root of Trust', layer: 'core', description: 'Cryptographic trust anchor (PKI root CA or cloud KMS)', build_with: 'Cloud KMS, HashiCorp Vault CA' },
+            { id: 'identity_lifecycle', label: 'Identity Lifecycle', layer: 'core', description: 'State machine: create → activate → suspend → revoke → dissolve', build_with: 'State machine + DB' },
+
+            // Function (11)
+            { id: 'authentication', label: 'Authentication', layer: 'function', description: 'Verify identity claims (OIDC/OAuth)', build_with: 'Keycloak, Auth0, OIDC' },
+            { id: 'authorization', label: 'Authorization', layer: 'function', description: 'Decide permissions (OPA/Cedar policy engine)', build_with: 'OPA, Cedar, SpiceDB' },
+            { id: 'policy', label: 'Policy', layer: 'function', description: 'Declarative rules governing access decisions', build_with: 'Rego, Cedar language' },
+            { id: 'delegation', label: 'Delegation', layer: 'function', description: 'Transfer authority from one identity to another', build_with: 'OAuth delegation, MACAROONS' },
+            { id: 'scope_boundary', label: 'Scope Boundary', layer: 'function', description: 'Define/enforce permission limits per agent', build_with: 'OAuth scopes, RBAC roles' },
+            { id: 'credential_store', label: 'Credential Store', layer: 'function', description: 'Secure storage for keys, tokens, secrets (Vault/KMS)', build_with: 'HashiCorp Vault, AWS Secrets Manager' },
+            { id: 'token_lifecycle', label: 'Token Lifecycle', layer: 'function', description: 'Issue, validate, refresh, revoke tokens (JWT)', build_with: 'JWT libs, Token service' },
+            { id: 'audit', label: 'Audit', layer: 'function', description: 'Record all agent actions for accountability', build_with: 'ELK, Splunk, CloudTrail' },
+            { id: 'federation', label: 'Federation', layer: 'function', description: 'Cross-org identity bridging', build_with: 'SAML, OIDC federation' },
+            { id: 'human_approval_gate', label: 'Human Approval Gate', layer: 'function', description: 'HITL control for high-risk actions', build_with: 'Approval workflow system' },
+            { id: 'discovery', label: 'Discovery', layer: 'function', description: 'How agents find and verify each other (registry/DNS)', build_with: 'Service mesh, Consul' },
+
+            // Pattern (5)
+            { id: 'attestation', label: 'Attestation', layer: 'pattern', description: 'Cryptographic proof of agent/model provenance', build_with: 'TPM, SGX, model signing' },
+            { id: 'ephemeral_identity', label: 'Ephemeral Identity', layer: 'pattern', description: 'Short-lived, auto-expiring credentials', build_with: 'JWT with short TTL, temporary creds' },
+            { id: 'delegated_identity', label: 'Delegated Identity', layer: 'pattern', description: 'On-behalf-of flows (agent acting for human/agent)', build_with: 'OAuth on-behalf-of, impersonation' },
+            { id: 'continuous_verification', label: 'Continuous Verification', layer: 'pattern', description: 'Ongoing re-verification (zero-trust applied)', build_with: 'Zero-trust framework, continuous auth' },
+            { id: 'scope_attenuation', label: 'Scope Attenuation', layer: 'pattern', description: 'Delegated scope strictly narrower than delegator\'s', build_with: 'MACAROONS, OAuth scope reduction' }
+        ];
+
+        const links = [
+            // Core internal
+            { source: 'root_of_trust', target: 'agent_identity', type: 'anchors', category: 'trust' },
+            { source: 'root_of_trust', target: 'workload_identity', type: 'anchors', category: 'trust' },
+            { source: 'agent_identity', target: 'identity_lifecycle', type: 'has_state', category: 'governs' },
+            { source: 'workload_identity', target: 'agent_identity', type: 'binds_to', category: 'trust' },
+
+            // Core → Function
+            { source: 'agent_identity', target: 'authentication', type: 'verified_by', category: 'trust' },
+            { source: 'agent_identity', target: 'authorization', type: 'governed_by', category: 'governs' },
+            { source: 'agent_identity', target: 'audit', type: 'monitored_by', category: 'monitors' },
+            { source: 'agent_identity', target: 'discovery', type: 'registered_in', category: 'trust' },
+            { source: 'workload_identity', target: 'credential_store', type: 'stores_in', category: 'trust' },
+            { source: 'identity_lifecycle', target: 'token_lifecycle', type: 'drives', category: 'governs' },
+
+            // Function internal
+            { source: 'authentication', target: 'authorization', type: 'enables', category: 'enables' },
+            { source: 'policy', target: 'authorization', type: 'governs', category: 'governs' },
+            { source: 'policy', target: 'delegation', type: 'governs', category: 'governs' },
+            { source: 'delegation', target: 'scope_boundary', type: 'constrained_by', category: 'governs' },
+            { source: 'credential_store', target: 'token_lifecycle', type: 'manages', category: 'enables' },
+            { source: 'federation', target: 'discovery', type: 'extends', category: 'enables' },
+            { source: 'human_approval_gate', target: 'authorization', type: 'gates', category: 'governs' },
+            { source: 'audit', target: 'human_approval_gate', type: 'records', category: 'monitors' },
+            { source: 'scope_boundary', target: 'token_lifecycle', type: 'encoded_in', category: 'governs' },
+
+            // Function → Pattern
+            { source: 'authentication', target: 'continuous_verification', type: 'enables', category: 'enables' },
+            { source: 'delegation', target: 'delegated_identity', type: 'creates', category: 'enables' },
+            { source: 'delegation', target: 'scope_attenuation', type: 'requires', category: 'governs' },
+            { source: 'token_lifecycle', target: 'ephemeral_identity', type: 'issues', category: 'enables' },
+            { source: 'credential_store', target: 'attestation', type: 'proves', category: 'trust' },
+            { source: 'authorization', target: 'scope_attenuation', type: 'enforces', category: 'governs' },
+
+            // Pattern internal
+            { source: 'delegated_identity', target: 'scope_attenuation', type: 'constrained_by', category: 'governs' },
+            { source: 'ephemeral_identity', target: 'continuous_verification', type: 'requires', category: 'governs' },
+            { source: 'attestation', target: 'continuous_verification', type: 'feeds', category: 'enables' },
+            { source: 'delegated_identity', target: 'ephemeral_identity', type: 'often_uses', category: 'enables' },
+
+            // Pattern → Core (feedback)
+            { source: 'continuous_verification', target: 'authentication', type: 're-triggers', category: 'monitors' },
+            { source: 'scope_attenuation', target: 'scope_boundary', type: 'narrows', category: 'governs' },
+            { source: 'attestation', target: 'agent_identity', type: 'validates', category: 'trust' }
+        ];
+
+        // Layer colors
+        const layerColors = {
+            core: '#DAA520',
+            function: '#4682B4',
+            pattern: '#50C878'
+        };
+
+        // Active layers
+        let activeLayers = new Set(['core', 'function', 'pattern']);
+        let highlightedNode = null;
+
+        // Setup SVG
+        const width = window.innerWidth;
+        const height = window.innerHeight - 130;
+
+        const svg = d3.select('#viz')
+            .append('svg')
+            .attr('width', width)
+            .attr('height', height);
+
+        const g = svg.append('g');
+
+        // Zoom behavior
+        const zoom = d3.zoom()
+            .scaleExtent([0.3, 3])
+            .on('zoom', (event) => {
+                g.attr('transform', event.transform);
+            });
+
+        svg.call(zoom);
+
+        // Define arrowhead markers
+        const defs = svg.append('defs');
+
+        ['default', 'trust', 'enables', 'governs', 'monitors'].forEach(category => {
+            defs.append('marker')
+                .attr('id', `arrow-${category}`)
+                .attr('class', `arrowhead ${category}`)
+                .attr('viewBox', '0 -5 10 10')
+                .attr('refX', 25)
+                .attr('refY', 0)
+                .attr('markerWidth', 6)
+                .attr('markerHeight', 6)
+                .attr('orient', 'auto')
+                .append('path')
+                .attr('d', 'M0,-5L10,0L0,5');
+        });
+
+        // Calculate node degrees for sizing
+        const nodeDegrees = {};
+        nodes.forEach(n => nodeDegrees[n.id] = 0);
+        links.forEach(l => {
+            nodeDegrees[l.source]++;
+            nodeDegrees[l.target]++;
+        });
+
+        const maxDegree = Math.max(...Object.values(nodeDegrees));
+        const radiusScale = d3.scaleLinear()
+            .domain([0, maxDegree])
+            .range([20, 40]);
+
+        // Add radius to nodes
+        nodes.forEach(n => {
+            n.radius = radiusScale(nodeDegrees[n.id]);
+        });
+
+        // Force simulation with band constraints
+        const simulation = d3.forceSimulation(nodes)
+            .force('link', d3.forceLink(links).id(d => d.id).distance(150))
+            .force('charge', d3.forceManyBody().strength(-300))
+            .force('center', d3.forceCenter(width / 2, height / 2))
+            .force('collision', d3.forceCollide().radius(d => d.radius + 40))
+            .force('y', d3.forceY(d => {
+                if (d.layer === 'pattern') return height * 0.25;
+                if (d.layer === 'function') return height * 0.5;
+                return height * 0.75;
+            }).strength(0.8))
+            .force('x', d3.forceX(width / 2).strength(0.05));
+
+        // Draw links
+        const link = g.append('g')
+            .selectAll('path')
+            .data(links)
+            .join('path')
+            .attr('class', d => `link ${d.category}`)
+            .attr('marker-end', d => `url(#arrow-${d.category || 'default'})`);
+
+        // Draw nodes
+        const node = g.append('g')
+            .selectAll('.node')
+            .data(nodes)
+            .join('g')
+            .attr('class', 'node')
+            .call(d3.drag()
+                .on('start', dragstarted)
+                .on('drag', dragged)
+                .on('end', dragended));
+
+        node.append('circle')
+            .attr('r', d => d.radius)
+            .attr('fill', d => layerColors[d.layer])
+            .attr('opacity', 0.85);
+
+        node.append('text')
+            .attr('dy', d => d.radius + 18)
+            .text(d => d.label)
+            .attr('fill', '#333');
+
+        // Tooltip
+        const tooltip = d3.select('.tooltip');
+
+        node.on('mouseover', function(event, d) {
+            tooltip
+                .html(`<strong>${d.label}</strong><br/>${d.description}<br/><br/><em>Build with:</em> ${d.build_with}`)
+                .style('left', (event.pageX + 10) + 'px')
+                .style('top', (event.pageY + 10) + 'px')
+                .classed('show', true);
+        })
+        .on('mouseout', function() {
+            tooltip.classed('show', false);
+        })
+        .on('click', function(event, d) {
+            event.stopPropagation();
+            if (highlightedNode === d.id) {
+                clearHighlight();
+            } else {
+                highlightNode(d.id);
+            }
+        })
+        .on('dblclick', function(event) {
+            event.stopPropagation();
+            clearHighlight();
+        });
+
+        svg.on('click', clearHighlight);
+
+        // Update positions
+        simulation.on('tick', () => {
+            link.attr('d', d => {
+                const dx = d.target.x - d.source.x;
+                const dy = d.target.y - d.source.y;
+                const dr = Math.sqrt(dx * dx + dy * dy) * 1.5;
+                return `M${d.source.x},${d.source.y}A${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+            });
+
+            node.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Highlight functions
+        function highlightNode(nodeId) {
+            highlightedNode = nodeId;
+
+            const connectedNodes = new Set([nodeId]);
+            const connectedLinks = new Set();
+
+            links.forEach(l => {
+                if (l.source.id === nodeId || l.target.id === nodeId) {
+                    connectedNodes.add(l.source.id);
+                    connectedNodes.add(l.target.id);
+                    connectedLinks.add(l);
+                }
+            });
+
+            node.classed('highlighted', d => d.id === nodeId)
+                .classed('dimmed', d => !connectedNodes.has(d.id));
+
+            link.classed('highlighted', l => connectedLinks.has(l))
+                .classed('dimmed', l => !connectedLinks.has(l));
+        }
+
+        function clearHighlight() {
+            highlightedNode = null;
+            node.classed('highlighted', false).classed('dimmed', false);
+            link.classed('highlighted', false).classed('dimmed', false);
+        }
+
+        // Layer toggles
+        d3.selectAll('.layer-btn').on('click', function() {
+            const layer = this.dataset.layer;
+            const isActive = activeLayers.has(layer);
+
+            if (isActive) {
+                activeLayers.delete(layer);
+                this.classList.remove('active');
+            } else {
+                activeLayers.add(layer);
+                this.classList.add('active');
+            }
+
+            updateVisibility();
+        });
+
+        function updateVisibility() {
+            node.style('display', d => activeLayers.has(d.layer) ? 'block' : 'none');
+
+            link.style('display', l => {
+                const sourceVisible = activeLayers.has(l.source.layer);
+                const targetVisible = activeLayers.has(l.target.layer);
+                return sourceVisible && targetVisible ? 'block' : 'none';
+            });
+        }
+
+        // Search
+        const searchInput = document.getElementById('search');
+        searchInput.addEventListener('input', function() {
+            const query = this.value.toLowerCase();
+
+            if (!query) {
+                clearHighlight();
+                return;
+            }
+
+            const match = nodes.find(n =>
+                n.label.toLowerCase().includes(query) ||
+                n.id.toLowerCase().includes(query)
+            );
+
+            if (match) {
+                highlightNode(match.id);
+
+                // Pan to node
+                const scale = d3.zoomTransform(svg.node()).k;
+                const x = -match.x * scale + width / 2;
+                const y = -match.y * scale + height / 2;
+
+                svg.transition().duration(750).call(
+                    zoom.transform,
+                    d3.zoomIdentity.translate(x, y).scale(scale)
+                );
+            }
+        });
+
+        // Initial zoom to fit
+        setTimeout(() => {
+            const bounds = g.node().getBBox();
+            const fullWidth = bounds.width;
+            const fullHeight = bounds.height;
+            const midX = bounds.x + fullWidth / 2;
+            const midY = bounds.y + fullHeight / 2;
+
+            const scale = 0.8 / Math.max(fullWidth / width, fullHeight / height);
+            const translate = [width / 2 - scale * midX, height / 2 - scale * midY];
+
+            svg.transition().duration(750).call(
+                zoom.transform,
+                d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale)
+            );
+        }, 1000);
+    </script>
+</body>
+</html>
